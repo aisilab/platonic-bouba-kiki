@@ -72,9 +72,11 @@ def get_dataset(generator: str, image_dir: str = "Selected_images", random_seed:
             image = image.convert("RGB")
 
         if "curved" in img_file:
-            text = round_words.pop()
+            label = round_words.pop()
         else:
-            text = sharp_words.pop()
+            label = sharp_words.pop()
+
+        text = f"The label for this image is {label}"
 
         dataset.append(
             {"image" : image,
@@ -82,3 +84,6 @@ def get_dataset(generator: str, image_dir: str = "Selected_images", random_seed:
         )
 
     return dataset
+
+if __name__ == "__main__":
+    get_dataset("nielsen", random_seed=42)
