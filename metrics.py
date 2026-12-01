@@ -127,15 +127,17 @@ def pairwise_similarities(feats, cosine=True):
         sim_scores: a 1D torch tensor of length N*(N-1)/2
     """
     N = feats.size(0)
-    i, j = torch.triu_indices(N, N, offset=1) # Only need upper triangle, since unique pairs
+    i, j = torch.triu_indices(N, N, offset=1) 
 
     if cosine: 
-        sim_scores = F.cosine_similarity(feats[i], feats[j], dim=1)    
+        feats = F.normalize(feats, p=2, dim=-1)
+        sim_matrix = feats @ feats.T    
     else: #L2
-        diffs = feats[i] - feats[j]
-        sim_scores = torch.linalg.norm(diffs, dim=1)
+        sim_matrix = torch.cdist(feats, feats)
 
-    return sim_scores
+    i, j = torch.triu_indices(N, N, offset=1, device=feats.device) # Only need upper triangle, since unique pairs
+
+    return sim_matrix[i, j]
     
 def compute_knn_accuracy(knn):
     """

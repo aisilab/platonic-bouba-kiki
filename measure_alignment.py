@@ -34,13 +34,12 @@ def prepare_features(feats, device, q=0.95, exact=False):
 
 def compute_score(x_feats, y_feats, metric="mutual_knn", topk=10, normalize=True):
     """
-    Uses different layer combinations of x_feats and y_feats to find the best alignment
+    Computes all alignment scores between each layer of x_feats and y_feats.
     Args:
         x_feats: a torch tensor of shape N x L x D
         y_feats: a torch tensor of shape N x L x D
     Returns:
-        best_alignment_score: the best alignment score
-        best_alignment: the indices of the best alignment
+        alignment_scores: numpy array of shape (num_x_layers, num_y_layers)
     """
     if isinstance(x_feats, torch.Tensor):
         x_feats = [x_feats[:, i, :] for i in range(x_feats.shape[1])]
@@ -48,8 +47,7 @@ def compute_score(x_feats, y_feats, metric="mutual_knn", topk=10, normalize=True
     if isinstance(y_feats, torch.Tensor):
         y_feats = [y_feats[:, j, :] for j in range(y_feats.shape[1])]
 
-    best_alignment_indices = None
-    best_alignment_score = 0
+    alignment_scores = np.zeros((len(x_feats), len(y_feats)))
 
     for i, x in enumerate(x_feats):
         for j, y in enumerate(y_feats):
@@ -66,11 +64,9 @@ def compute_score(x_feats, y_feats, metric="mutual_knn", topk=10, normalize=True
 
             score = metrics.AlignmentMetrics.measure(metric, x_aligned, y_aligned, **kwargs)
 
-            if score > best_alignment_score:
-                best_alignment_score = score
-                best_alignment_indices = (i, j)
+            alignment_scores[i, j] = score
 
-    return best_alignment_score, best_alignment_indices
+    return alignment_scores
 
     
 def compute_alignment(x_feat_paths, y_feat_paths, metric, topk, precise=True):
@@ -84,8 +80,8 @@ def compute_alignment(x_feat_paths, y_feat_paths, metric, topk, precise=True):
             this is more of a feature to speed up matmul if using float32 
             used in measure_alignment.py
     Returns:
-        alignment_scores: a numpy array of shape len(x_feat_paths) x len(y_feat_paths)
-        alignment_indices: a numpy array of shape len(x_feat_paths) x len(y_feat_paths) x 2
+        alignment_scores: a dictionary with pairs of model indices as keys, 
+            each containing a numpy array of shape (num_x_layers, num_y_layers).
     """
     
     os.makedirs(args.output_dir, exist_ok=True)
@@ -94,8 +90,7 @@ def compute_alignment(x_feat_paths, y_feat_paths, metric, topk, precise=True):
     if metric == "cycle_knn":
         symmetric_metric = False
 
-    alignment_scores = np.zeros((len(x_feat_paths), len(y_feat_paths)))
-    alignment_indices = np.zeros((len(x_feat_paths), len(y_feat_paths), 2))
+    alignment_scores = {}
 
     pbar = tqdm(total=len(y_feat_paths) * len(x_feat_paths))
 
@@ -123,14 +118,13 @@ def compute_alignment(x_feat_paths, y_feat_paths, metric, topk, precise=True):
                 y_feats = prepare_features(raw_y.float(), device=map_location, exact=precise)
             else:
                 y_feats = [prepare_features(layer.float(), device=map_location, exact=precise) for layer in raw_y]
-            best_score, best_indices = compute_score(y_feats, x_feats, metric=metric, topk=topk)
             
-            alignment_scores[i, j] = best_score
-            alignment_indices[i, j] = best_indices
+            scores = compute_score(x_feats, y_feats, metric=metric, topk=topk)
+            
+            alignment_scores[(i, j)] = scores
             
             if symmetric_metric:
-                alignment_scores[j, i] = best_score
-                alignment_indices[j, i] = best_indices[::-1]
+                alignment_scores[(j, i)] = scores.T
 
             pbar.update(1)
 
@@ -138,7 +132,7 @@ def compute_alignment(x_feat_paths, y_feat_paths, metric, topk, precise=True):
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
 
-    return alignment_scores, alignment_indices
+    return alignment_scores
 
 
 if __name__ == "__main__":
@@ -207,9 +201,18 @@ if __name__ == "__main__":
     pprint(models_y_paths)
     
     print('\nmeasuring alignment')
-    alignment_scores, alignment_indices = compute_alignment(models_x_paths, models_y_paths, args.metric, args.topk, args.precise)
+    alignment_scores = compute_alignment(models_x_paths, models_y_paths, args.metric, args.topk, args.precise)
 
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
-    np.save(save_path, {"scores": alignment_scores, "indices": alignment_indices})
+
+    results = {
+        "models_x": models_x,
+        "models_y": models_y,
+        "metric": args.metric,
+        "topk": args.topk,
+        "scores": alignment_scores
+    }
+
+    np.save(save_path, results)
     print(f"saved to {save_path}")
     

@@ -100,6 +100,8 @@ def extract_llm_features(filenames, dataset, args):
             "bpb": torch.stack(bpb_losses).mean(),
         }
 
+        print(f"Feature shape (N, L, D): {save_dict["feats"].size()}")
+
         torch.save(save_dict, save_path)
 
         del language_model, tokenizer, llm_feats, llm_output
@@ -166,6 +168,8 @@ def extract_lvm_features(filenames, dataset, args):
                     feats = torch.stack(feats).permute(1, 0, 2)
                     
                 lvm_feats.append(feats.cpu())
+
+        print(f"Feature shape (N, L, D): {torch.cat(lvm_feats).size()}") # Test print
 
         torch.save({"feats": torch.cat(lvm_feats), "num_params": lvm_param_count}, save_path)
 
