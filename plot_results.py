@@ -2,6 +2,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 import seaborn as sns
+import os
+from pathlib import Path
 
 def get_alignment_score(result, x_idx, y_idx, layer_selection="max", x_layer=-1, y_layer=-1):
     """
@@ -155,23 +157,9 @@ def plot_arranged(result, filename, language_models, vision_families, big_family
     plt.savefig(filename)
     print(f"Saved: {filename}")
 
-
-
-results = ["results/alignment/boubakiki/alper/val/language_pool-avg_prompt-False_vision_pool-cls_prompt-False/mutual_knn_k5.npy",
-"results/alignment/boubakiki/alper/val/language_pool-avg_prompt-False_vision_pool-cls_prompt-False/mutual_knn_k10.npy",
-"results/alignment/boubakiki/alper/val/language_pool-avg_prompt-False_vision_pool-cls_prompt-False/mutual_knn_k16.npy",
-#"results/alignment/boubakiki/alper/val/language_pool-avg_prompt-False_vision_pool-cls_prompt-False/top_sim_L2.npy",
-"results/alignment/boubakiki/alper/val/language_pool-avg_prompt-False_vision_pool-cls_prompt-False/top_sim_cosine.npy",
-"results/alignment/boubakiki/alper/val/language_pool-avg_prompt-False_vision_pool-cls_prompt-False/cka.npy",
-"results/alignment/boubakiki/nielsen/val/language_pool-avg_prompt-False_vision_pool-cls_prompt-False/mutual_knn_k5.npy",
-"results/alignment/boubakiki/nielsen/val/language_pool-avg_prompt-False_vision_pool-cls_prompt-False/mutual_knn_k10.npy",
-"results/alignment/boubakiki/nielsen/val/language_pool-avg_prompt-False_vision_pool-cls_prompt-False/mutual_knn_k16.npy",
-#"results/alignment/boubakiki/nielsen/val/language_pool-avg_prompt-False_vision_pool-cls_prompt-False/top_sim_L2.npy",
-"results/alignment/boubakiki/nielsen/val/language_pool-avg_prompt-False_vision_pool-cls_prompt-False/top_sim_cosine.npy",
-"results/alignment/boubakiki/nielsen/val/language_pool-avg_prompt-False_vision_pool-cls_prompt-False/cka.npy"]
-
-# minhuh_k10 = "results/alignment/minhuh/prh/wit_1024/val/language_pool-avg_prompt-False_vision_pool-cls_prompt-False/mutual_knn_k10.npy"
-# minhuh_top_sim_L2 = "results/alignment/minhuh/prh/wit_1024/val/language_pool-avg_prompt-False_vision_pool-cls_prompt-False/top_sim_L2.npy"
+results_dir = Path("results/alignment/boubakiki")
+results = sorted(results_dir.glob("**/*.npy"))
+print(results)
 
 language_models = [
     "bloomz0.56b", "bloomz1.1b", "bloomz1.7b", "bloomz3b", "bloomz7b",
@@ -193,10 +181,12 @@ layer_selection = "max"
 x_layer = -1 # Language layer to use
 y_layer = -1 # Vision layer to use
 
+os.makedirs("figures", exist_ok=True)
+
 for path in results:
-    output_name =  (path.split("/")[2] + "-" + 
-                    path.split("/")[3] + "-" + 
-                    path.split("/")[-1].split(".")[0] 
+    output_name =  (str(path).split("/")[2] + "-" + 
+                    str(path).split("/")[3] + "-" + 
+                    str(path).split("/")[-1].split(".")[0] 
                     + f"-{layer_selection}.pdf")
     result = np.load(path, allow_pickle=True).item()
     plot_metric_figure(result, "figures/" + output_name, language_models, vision_families, layer_selection, x_layer, y_layer)
@@ -204,4 +194,3 @@ for path in results:
         output_name = "arranged-" + output_name
         plot_arranged(result, "figures/" + output_name, language_models, vision_families, 
                       big_family="CLIP", layer_selection=layer_selection, x_layer=x_layer, y_layer=y_layer)
-
